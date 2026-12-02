@@ -6,6 +6,7 @@ import type { AnalysisRecord } from "./analysis";
 
 // Export service (spec §10). The JSON schema is versioned and stable for future SAP integration.
 
+const ts = (s: unknown) => (s ? String(s).replace("T", " ").replace(/\.\d+Z$/, " UTC").replace(/Z$/, " UTC") : "");
 const fmt = (vs: AuthValue[] | null | undefined) => (vs && vs.length ? vs.map(displayValue).join("; ") : "");
 
 export function buildExportModel(a: AnalysisRecord, decisions: Record<string, Decision>, generatedBy: string) {
@@ -211,7 +212,7 @@ export function toXlsx(m: Model): Buffer {
 // PDF (pdf-lib, standard fonts — WinAnsi only)
 // ---------------------------------------------------------------------------
 
-const safe = (s: string) => s.replace(/[^\x20-\x7E\xA0-\xFF–—‘’“”•…]/g, "?");
+const safe = (s: string) => s.replace(/[^\n\x20-\x7E\xA0-\xFF–—‘’“”•…]/g, "?");
 
 class PdfWriter {
   doc!: PDFDocument;
@@ -316,7 +317,7 @@ class PdfWriter {
 
 export async function toPdf(m: Model): Promise<Uint8Array> {
   const a = m.analysis;
-  const w = await PdfWriter.create(`SAP Role Recommendation | Analysis ${a.id} | ${m.schema} | generated ${m.generatedAt} by ${m.generatedBy}`);
+  const w = await PdfWriter.create(`SAP Role Recommendation | Analysis ${a.id} | ${m.schema} | generated ${ts(m.generatedAt)} by ${m.generatedBy}`);
   w.heading("SAP Role Recommendation — Analysis Report", 16);
   w.para(m.advisoryNotice);
   w.table(
@@ -324,8 +325,8 @@ export async function toPdf(m: Model): Promise<Uint8Array> {
     [1, 4],
     [
       ["Title", a.title],
-      ["Status", a.status + (a.finalizedBy ? ` (finalized by ${a.finalizedBy} at ${a.finalizedAt})` : "")],
-      ["Created", `${a.createdAt} by ${a.createdBy}`],
+      ["Status", a.status + (a.finalizedBy ? ` (finalized by ${a.finalizedBy} at ${ts(a.finalizedAt)})` : "")],
+      ["Created", `${ts(a.createdAt)} by ${a.createdBy}`],
       ["Input transactions", a.inputTransactions.join(", ")],
       ["Rejected inputs", a.rejectedInputs.map((x) => `${x.input}: ${x.reason}`).join("; ") || "none"],
       ["Versions", `algorithm ${a.algorithmVersion}, config v${a.configVersion}, export ${m.schema}`],
@@ -352,7 +353,7 @@ export async function toPdf(m: Model): Promise<Uint8Array> {
       x.aiSuggestion ? `${fmt(x.aiSuggestion.suggested)} — ${x.aiSuggestion.reason}` : "",
       [...new Set([...x.applicationSuggestion.flags, ...(x.aiSuggestion?.riskFlags ?? [])])].map((f) => RISK_FLAG_LABELS[f] ?? f).join(", "),
       x.decision ? `${x.decision.action.toUpperCase()}: ${fmt(x.decision.finalValues) || "—"}${x.decision.comment ? `\n"${x.decision.comment}"` : ""}` : "UNDECIDED",
-      x.decision ? `${x.decision.reviewer}\n${x.decision.decidedAt}` : "",
+      x.decision ? `${x.decision.reviewer}\n${ts(x.decision.decidedAt)}` : "",
     ]),
   );
   w.heading("Role-name suggestions");
