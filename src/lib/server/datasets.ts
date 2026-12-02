@@ -142,7 +142,8 @@ export async function finalizeDataset(id: string, user: string, clientInfo: { fi
     const prev = await tx`update datasets set status = 'superseded' where kind = ${d.kind} and status = 'active' returning id`;
     await tx`
       update datasets set status = 'active', activated_at = now(), row_count = ${n},
-        duplicate_count = greatest(0, raw_row_count - rejected_row_count - ${n}),
+        raw_row_count = ${clientInfo.fileRowCount},
+        duplicate_count = greatest(0, ${clientInfo.fileRowCount} - ${totalRejected} - ${n}),
         rejected_row_count = ${totalRejected},
         quality = ${tx.json(quality as never)}
       where id = ${id}`;
