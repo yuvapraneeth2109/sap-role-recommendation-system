@@ -81,14 +81,22 @@ export interface ScopeEntry {
   proposals: ProposalValue[]; // distinct proposal values (may contain blank)
 }
 
-/** One aggregated AGR_1251 row: distinct value of an object-field across candidate roles. */
+/** One aggregated AGR_1251 group: (object, field, low, high, role) with its record count. */
 export interface HistoricalValueRow {
   object: string;
   field: string;
   low: string;
   high: string;
+  role: string;
   records: number;
-  roles: string[];
+}
+
+export interface UsobtRow {
+  tcode: string;
+  object: string;
+  field: string;
+  low: string;
+  high: string;
 }
 
 export interface ValueEvidence extends AuthValue {
