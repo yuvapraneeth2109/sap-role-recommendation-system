@@ -2,6 +2,7 @@
   "name": "sap-role-recommendation-system",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "SAP Automatic Role Recommendation System - retrieval-grounded, advisory-only role design workbench",
   "scripts": {
     "dev": "next dev",
