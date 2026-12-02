@@ -3,7 +3,7 @@ import { body, ok, route } from "@/lib/server/http";
 import { hashPassword, passwordProblems, requirePermission } from "@/lib/server/auth";
 import { db, HttpError } from "@/lib/server/db";
 import { audit } from "@/lib/server/audit";
-import { checkSod, RoleList } from "../route";
+import { checkSod, RoleList } from "@/lib/server/users";
 
 const Patch = z.object({
   displayName: z.string().trim().min(1).max(80).optional(),

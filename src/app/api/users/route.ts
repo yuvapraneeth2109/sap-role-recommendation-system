@@ -2,18 +2,10 @@ import { z } from "zod";
 import { body, ok, route } from "@/lib/server/http";
 import { hashPassword, passwordProblems, requirePermission } from "@/lib/server/auth";
 import { db, HttpError } from "@/lib/server/db";
-import { getConfig } from "@/lib/server/config-store";
 import { audit } from "@/lib/server/audit";
+import { checkSod, RoleList } from "@/lib/server/users";
 
 export const dynamic = "force-dynamic";
-
-export const RoleList = z.array(z.enum(["security_admin", "app_admin", "auditor"])).min(1).max(3);
-
-export async function checkSod(roles: string[]) {
-  const { config } = await getConfig();
-  if (!config.sod.allowCombinedAdminAndApprover && roles.includes("app_admin") && roles.includes("security_admin"))
-    throw new HttpError(422, "Segregation of duties: one user cannot be both Application Administrator and Security Administrator (approver). Create two separate accounts.");
-}
 
 export const GET = route(async () => {
   await requirePermission("manageUsers");
