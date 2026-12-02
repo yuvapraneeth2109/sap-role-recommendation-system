@@ -1,0 +1,24 @@
+import { NextResponse } from "next/server";
+import { db, dbConfigured } from "@/lib/server/db";
+import { llmProvider } from "@/lib/server/llm";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const checks: Record<string, string> = {
+    authSecret: (process.env.AUTH_SECRET?.length ?? 0) >= 32 ? "ok" : "missing AUTH_SECRET (min 32 chars)",
+    database: dbConfigured() ? "configured" : "missing DATABASE_URL",
+    llm: llmProvider() ? `configured (${process.env.LLM_PROVIDER})` : "not configured — deterministic analysis only",
+  };
+  if (dbConfigured()) {
+    try {
+      const sql = await db();
+      await sql`select 1`;
+      checks.database = "ok";
+    } catch (e) {
+      checks.database = `error: ${(e as Error).message.slice(0, 120)}`;
+    }
+  }
+  const healthy = checks.authSecret === "ok" && checks.database === "ok";
+  return NextResponse.json({ status: healthy ? "ok" : "degraded", checks }, { status: healthy ? 200 : 503 });
+}
