@@ -1,11 +1,12 @@
 import "server-only";
 import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
-import { can, SESSION_COOKIE, SESSION_HOURS, signSession, verifySession, type Permission, type Session } from "../session";
+import { can, loginRequired, OPEN_SESSION, SESSION_COOKIE, SESSION_HOURS, signSession, verifySession, type Permission, type Session } from "../session";
 import { HttpError } from "./db";
 import { authSecret } from "./secret";
 
 export async function getSession(): Promise<Session | null> {
+  if (!loginRequired()) return OPEN_SESSION;
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;

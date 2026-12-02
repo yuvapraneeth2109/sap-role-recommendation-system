@@ -13,7 +13,22 @@ export interface Session {
   displayName: string;
   roles: UserRole[];
   mustChangePassword: boolean;
+  openAccess?: boolean;
 }
+
+/** Login is off unless AUTH_MODE=login is set. In open mode everyone acts as one administrator. */
+export function loginRequired(): boolean {
+  return (process.env.AUTH_MODE || "").toLowerCase() === "login";
+}
+
+export const OPEN_SESSION: Session = {
+  sub: "open-access",
+  username: "admin",
+  displayName: "Administrator",
+  roles: ["security_admin", "app_admin", "auditor"],
+  mustChangePassword: false,
+  openAccess: true,
+};
 
 export async function signSession(s: Session, secret: Uint8Array): Promise<string> {
   return new SignJWT({ username: s.username, displayName: s.displayName, roles: s.roles, mcp: s.mustChangePassword })
