@@ -347,11 +347,12 @@ function decide(
 
   const eligibleForSuggestion = values.filter((v) => v.inProposal || !config.usobt.excludeBeyondProposal);
   const included = eligibleForSuggestion.filter((v) => v.consistencyPct / 100 >= t.inclusionConsistency);
-  const minority = values.filter((v) => {
+  // Only values that could be suggested can conflict; out-of-proposal values are already flagged EXCEEDS_SU24_PROPOSAL.
+  const minority = eligibleForSuggestion.filter((v) => {
     const c = v.consistencyPct / 100;
     return c >= t.conflictMinority && c < t.inclusionConsistency;
   });
-  const conflict = relevantRoles >= 2 && (minority.length > 0 || (included.length === 0 && values.length > 1));
+  const conflict = relevantRoles >= 2 && (minority.length > 0 || (included.length === 0 && eligibleForSuggestion.length > 1));
 
   const flags = new Set<RiskFlag>();
   if (conflict) flags.add("CONFLICTING_HISTORY");

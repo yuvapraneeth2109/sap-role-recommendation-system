@@ -257,3 +257,17 @@ test("LLM guardrails (AC-05): invented object rejects the whole answer; unsuppor
 
   assert.match(validateLlmResponse("not json at all", batch, aliases).batchError ?? "", /Malformed/);
 });
+
+test("out-of-proposal noise does not create a conflict for in-proposal consensus", () => {
+  const roles = ["R1", "R2", "R3", "R4", "R5"];
+  const { recs } = run(
+    ["FB03"],
+    roles.map((r) => ({ role: r, matchedTcodes: ["FB03"] })),
+    [usobt("FB03", "F_BKPF_BUK", "ACTVT", "03")],
+    [...roles.map((r) => hist(r, "F_BKPF_BUK", "ACTVT", "03")), hist("R1", "F_BKPF_BUK", "ACTVT", "01"), hist("R2", "F_BKPF_BUK", "ACTVT", "01")],
+  );
+  const d = recs[0].deterministic;
+  assert.equal(d.type, "historical_consensus");
+  assert.ok(!d.flags.includes("CONFLICTING_HISTORY"));
+  assert.deepEqual(d.suggested, [{ low: "03", high: "" }]);
+});
