@@ -9,6 +9,14 @@ type Sql = ReturnType<typeof postgres>;
 
 const globalForDb = globalThis as unknown as { __sql?: Sql; __schemaReady?: Promise<void> };
 
+/** Postgres sends e.g. "2026-12-02 08:07:57.12+00"; JS needs "2026-12-02T08:07:57.12+00:00". Never throws. */
+export function parseDbTime(x: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(x)) return x;
+  const iso = x.replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00").replace(/([+-]\d{2})(\d{2})$/, "$1:$2");
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? x : d.toISOString();
+}
+
 export function dbConfigured(): boolean {
   return !!(process.env.DATABASE_URL || process.env.POSTGRES_URL);
 }
@@ -26,6 +34,15 @@ export function getSql(): Sql {
       ssl: local ? false : "require",
       onnotice: () => {},
       transform: { undefined: null },
+      types: {
+        // DATE stays 'YYYY-MM-DD'; timestamps become ISO-8601 strings (stable in JSON, exports and every browser)
+        isoDate: {
+          to: 1184,
+          from: [1082, 1114, 1184],
+          serialize: (x: unknown) => (x instanceof Date ? x.toISOString() : String(x)),
+          parse: parseDbTime,
+        },
+      },
     });
   }
   return globalForDb.__sql;
