@@ -27,7 +27,7 @@ export const POST = route(async (req) => {
 
   const [u] = await sql`select * from users where username = ${uname}`;
   if (!u || !u.active) {
-    await checkPassword(password, "$2a$12$C6UzMDM.H6dfI/f/IKcEeO5r6fG5o1M3c1J8L6m1z6m6S5d6K7x2a"); // timing equalizer
+    await checkPassword(password, "$2b$12$kXbcyxy6/i9AYXWW/TQGdugXWdh1Koius0qrUBtChEbd5T5fTWINe"); // timing equalizer
     throw new HttpError(401, "Invalid username or password");
   }
   if (u.locked_until && new Date(u.locked_until) > new Date()) throw new HttpError(429, "Account temporarily locked after failed attempts. Try again later.");
