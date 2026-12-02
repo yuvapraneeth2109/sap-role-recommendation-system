@@ -17,7 +17,7 @@ export const POST = route<{ params: Promise<{ id: string }> }>(async (_req, { pa
   if (!name || name.action === "reject" || !name.roleName) problems.push("No role name has been selected");
   if (problems.length) throw new HttpError(422, "The analysis cannot be finalized yet", problems);
   const sql = await db();
-  await sql`update analyses set status = 'finalized', finalized_by = ${s.username}, finalized_at = now(), final_role_name = ${name!.roleName} where id = ${id} and status <> 'finalized'`;
+  await sql`update analyses set status = 'finalized', finalized_by = ${s.username}, finalized_at = now(), final_role_name = ${name!.roleName ?? null} where id = ${id} and status <> 'finalized'`;
   await audit(s.username, "analysis.finalize", "analysis", id, { roleName: name!.roleName, decisions: Object.keys(decisions).length });
   return ok({ ok: true });
 });
