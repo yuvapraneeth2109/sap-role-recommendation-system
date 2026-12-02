@@ -136,15 +136,21 @@ export async function finalizeDataset(id: string, user: string, clientInfo: { fi
   quality.rejectedSamples = clientInfo.rejectedSamples.slice(0, 50);
   const totalRejected = meta.rejected_row_count + clientInfo.clientRejected;
   if (totalRejected > 0)
-    quality.warnings!.push({ code: "REJECTED_ROWS", severity: "warning", message: `${totalRejected} row(s) were rejected (missing required values or malformed).` });
+    quality.warnings!.push({
+      code: "REJECTED_ROWS",
+      severity: totalRejected / Math.max(1, clientInfo.fileRowCount) > 0.05 ? "error" : "warning",
+      message: `${totalRejected} of ${clientInfo.fileRowCount} row(s) were rejected (missing required values or malformed)${
+        clientInfo.rejectedSamples[0] ? `, starting at file row ${clientInfo.rejectedSamples[0].row}: ${clientInfo.rejectedSamples[0].reason}` : ""
+      }. Rejected rows are not used. If they start right after row 65,536, the file was damaged by the legacy Excel row limit.`,
+    });
 
   const previous = await sql.begin(async (tx) => {
     const prev = await tx`update datasets set status = 'superseded' where kind = ${d.kind} and status = 'active' returning id`;
     await tx`
       update datasets set status = 'active', activated_at = now(), row_count = ${n},
-        raw_row_count = ${clientInfo.fileRowCount},
-        duplicate_count = greatest(0, ${clientInfo.fileRowCount} - ${totalRejected} - ${n}),
-        rejected_row_count = ${totalRejected},
+        raw_row_count = ${clientInfo.fileRowCount}::int,
+        duplicate_count = ${Math.max(0, clientInfo.fileRowCount - totalRejected - n)}::int,
+        rejected_row_count = ${totalRejected}::int,
         quality = ${tx.json(quality as never)}
       where id = ${id}`;
     return prev.map((p) => p.id as string);
