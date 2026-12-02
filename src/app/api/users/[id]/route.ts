@@ -33,6 +33,7 @@ export const PATCH = route<{ params: Promise<{ id: string }> }>(async (req, { pa
       roles = ${b.roles ?? u.roles},
       active = ${b.active ?? u.active},
       password_hash = ${b.password ? await hashPassword(b.password) : u.password_hash},
+      must_change_password = ${b.password ? true : u.must_change_password},
       failed_attempts = ${b.unlock ? 0 : u.failed_attempts},
       locked_until = ${b.unlock ? null : u.locked_until},
       updated_at = now()

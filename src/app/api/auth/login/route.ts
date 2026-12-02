@@ -2,27 +2,30 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db, HttpError } from "@/lib/server/db";
 import { body, route } from "@/lib/server/http";
-import { checkPassword, hashPassword } from "@/lib/server/auth";
+import { checkPassword, hashPassword, sessionCookie } from "@/lib/server/auth";
 import { audit } from "@/lib/server/audit";
-import { SESSION_COOKIE, SESSION_HOURS, signSession } from "@/lib/session";
 
 const Login = z.object({ username: z.string().trim().min(1).max(60), password: z.string().min(1).max(200) });
 const MAX_FAILED = 5;
 const LOCK_MINUTES = 15;
+const DEFAULT_ADMIN_PASSWORD = "admin";
 
 export const POST = route(async (req) => {
   const { username, password } = await body(req, Login);
   const uname = username.toLowerCase();
   const sql = await db();
 
-  // First-run bootstrap: while no users exist, "admin" + BOOTSTRAP_ADMIN_PASSWORD creates the Application Administrator.
+  // First run: while no users exist, admin / admin (or BOOTSTRAP_ADMIN_PASSWORD if set) creates the
+  // Application Administrator. The default password must be changed immediately after signing in.
   const [{ n }] = await sql`select count(*)::int n from users`;
   if (n === 0) {
-    const boot = process.env.BOOTSTRAP_ADMIN_PASSWORD || "";
-    if (boot.length < 12) throw new HttpError(503, "First-time setup: set BOOTSTRAP_ADMIN_PASSWORD (min 12 characters) in Vercel environment variables, redeploy, then sign in as 'admin'.");
+    const boot = process.env.BOOTSTRAP_ADMIN_PASSWORD || DEFAULT_ADMIN_PASSWORD;
     if (uname !== "admin" || password !== boot) throw new HttpError(401, "Invalid username or password");
-    await sql`insert into users (username, display_name, password_hash, roles) values ('admin', 'Application Administrator', ${await hashPassword(boot)}, ${["app_admin"]}) on conflict (username) do nothing`;
-    await audit("admin", "user.bootstrap", "user", "admin", {});
+    await sql`
+      insert into users (username, display_name, password_hash, roles, must_change_password)
+      values ('admin', 'Application Administrator', ${await hashPassword(boot)}, ${["app_admin"]}, ${boot === DEFAULT_ADMIN_PASSWORD})
+      on conflict (username) do nothing`;
+    await audit("admin", "user.bootstrap", "user", "admin", { defaultPassword: boot === DEFAULT_ADMIN_PASSWORD });
   }
 
   const [u] = await sql`select * from users where username = ${uname}`;
@@ -38,9 +41,10 @@ export const POST = route(async (req) => {
     throw new HttpError(401, "Invalid username or password");
   }
   await sql`update users set failed_attempts = 0, locked_until = null where id = ${u.id}`;
-  const token = await signSession({ sub: u.id, username: u.username, displayName: u.display_name, roles: u.roles });
+  const mustChangePassword = u.must_change_password === true;
+  const c = await sessionCookie({ sub: u.id, username: u.username, displayName: u.display_name, roles: u.roles, mustChangePassword });
   await audit(u.username, "auth.login", "user", u.id, {});
-  const res = NextResponse.json({ ok: true, user: { username: u.username, displayName: u.display_name, roles: u.roles } });
-  res.cookies.set(SESSION_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: SESSION_HOURS * 3600 });
+  const res = NextResponse.json({ ok: true, mustChangePassword, user: { username: u.username, displayName: u.display_name, roles: u.roles } });
+  res.cookies.set(c.name, c.value, c.options);
   return res;
 });

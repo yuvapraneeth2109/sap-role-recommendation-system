@@ -29,7 +29,7 @@ export const POST = route(async (req) => {
   const sql = await db();
   const [exists] = await sql`select 1 from users where username = ${b.username}`;
   if (exists) throw new HttpError(409, "Username already exists");
-  const [u] = await sql`insert into users (username, display_name, password_hash, roles) values (${b.username}, ${b.displayName}, ${await hashPassword(b.password)}, ${b.roles}) returning id`;
+  const [u] = await sql`insert into users (username, display_name, password_hash, roles, must_change_password) values (${b.username}, ${b.displayName}, ${await hashPassword(b.password)}, ${b.roles}, true) returning id`;
   await audit(s.username, "user.create", "user", u.id, { username: b.username, roles: b.roles });
   return ok({ id: u.id }, { status: 201 });
 });

@@ -17,7 +17,11 @@ function LoginForm() {
     setBusy(true);
     setError(null);
     try {
-      await api("/api/auth/login", { method: "POST", json: { username, password } });
+      const r = await api<{ mustChangePassword: boolean }>("/api/auth/login", { method: "POST", json: { username, password } });
+      if (r.mustChangePassword) {
+        window.location.href = "/change-password";
+        return;
+      }
       const next = params.get("next");
       window.location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
     } catch (err) {
@@ -44,7 +48,7 @@ function LoginForm() {
       <button className="primary" disabled={busy} type="submit" style={{ width: "100%", justifyContent: "center" }}>
         {busy ? "Signing in…" : "Sign in"}
       </button>
-      <p className="small muted">First time? Sign in as <code>admin</code> with the BOOTSTRAP_ADMIN_PASSWORD you set in Vercel.</p>
+      <p className="small muted">First time? Sign in as <code>admin</code> / <code>admin</code>. You will be asked to choose a new password straight away.</p>
     </form>
   );
 }
