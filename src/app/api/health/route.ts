@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const checks: Record<string, string> = {
-    authSecret: (process.env.AUTH_SECRET?.length ?? 0) >= 32 ? "ok" : "missing AUTH_SECRET (min 32 chars)",
+    authSecret: (process.env.AUTH_SECRET?.length ?? 0) >= 32 ? "ok" : "ok (auto-generated, stored in database)",
     database: dbConfigured() ? "configured" : "missing DATABASE_URL",
     llm: llmProvider() ? `configured (${process.env.LLM_PROVIDER})` : "not configured — deterministic analysis only",
   };
@@ -19,6 +19,6 @@ export async function GET() {
       checks.database = `error: ${(e as Error).message.slice(0, 120)}`;
     }
   }
-  const healthy = checks.authSecret === "ok" && checks.database === "ok";
+  const healthy = checks.authSecret.startsWith("ok") && checks.database === "ok";
   return NextResponse.json({ status: healthy ? "ok" : "degraded", checks }, { status: healthy ? 200 : 503 });
 }

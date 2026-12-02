@@ -33,13 +33,11 @@ SAP authorizations need **exact** matches. Embedding/similarity search would hap
 Tables are created automatically on the first request — there is no migration step.
 
 ### 3. Add environment variables
-Project → **Settings → Environment Variables** → add (Production + Preview):
+Login needs **no** environment variables (the session secret is generated automatically and stored in the database). Only the AI step needs these — Project → **Settings → Environment Variables** → add (Production + Preview):
 
 | Name | Value |
 |---|---|
-| `AUTH_SECRET` | a long random string — on your Mac run `openssl rand -base64 48` in Terminal and paste the output |
-| `BOOTSTRAP_ADMIN_PASSWORD` | first admin password, min 12 characters (e.g. `ChangeMe-2026-Admin`) |
-| `CRON_SECRET` | any random string (`openssl rand -hex 24`) |
+| `CRON_SECRET` | optional — any random string; enables the daily retention clean-up |
 | `LLM_PROVIDER` | `groq` (free) — or `azure` / `openai` / `openrouter` |
 | `LLM_API_KEY` | your key (Groq: https://console.groq.com/keys → Create API Key) |
 | `LLM_MODEL` | `llama-3.3-70b-versatile` for Groq |
@@ -50,7 +48,7 @@ Azure OpenAI (recommended by the spec for the client): `LLM_PROVIDER=azure`, `LL
 **Deployments** tab → the latest deployment → **⋯ → Redeploy**. Open `https://<your-app>.vercel.app/api/health` — you want `"status":"ok"`.
 
 ### 5. First login and users
-1. Open the app → sign in as **`admin`** with your `BOOTSTRAP_ADMIN_PASSWORD`. This creates the **Application Administrator**.
+1. Open the app → sign in as **`admin`** / **`admin`**. This creates the **Application Administrator**, and you must choose a new password (12+ characters, upper case, lower case, digit) before anything else works.
 2. **Users** → create your working account with role **Security Administrator** (and an **Auditor** if needed).
    Segregation of duties: the admin account cannot also approve; use two accounts.
 3. Sign out, sign in as the Security Administrator.
@@ -85,7 +83,7 @@ The importer warns about: exactly 65,535/1,048,575 rows (Excel truncation), sing
 | Auditor | read everything, export, audit log |
 | Application Administrator | configuration (weights, thresholds, naming template, AI settings, retention), users, audit log — **no approval** |
 
-Logins lock for 15 min after 5 failures. Sessions are signed JWT cookies (8 h, httpOnly).
+Logins lock for 15 min after 5 failures. Sessions are signed JWT cookies (8 h, httpOnly). New users and admin password resets must change their password at the next login. Optional overrides: `AUTH_SECRET` (own signing secret) and `BOOTSTRAP_ADMIN_PASSWORD` (different first password).
 
 ---
 
