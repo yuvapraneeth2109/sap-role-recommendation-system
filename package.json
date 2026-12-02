@@ -1,0 +1,39 @@
+{
+  "name": "sap-role-recommendation-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SAP Automatic Role Recommendation System - retrieval-grounded, advisory-only role design workbench",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types tests/*.test.ts",
+    "db:migrate": "node --experimental-strip-types scripts/migrate.ts"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "22.18.0",
+    "@types/papaparse": "5.3.16",
+    "@types/react": "19.1.12",
+    "@types/react-dom": "19.1.9",
+    "typescript": "5.9.2"
+  },
+  "dependencies": {
+    "@e965/xlsx": "0.20.3",
+    "bcryptjs": "3.0.2",
+    "jose": "6.1.0",
+    "next": "15.5.29",
+    "papaparse": "5.5.3",
+    "pdf-lib": "1.17.1",
+    "postgres": "3.4.7",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "zod": "4.6.7"
+  },
+  "overrides": {
+    "postcss": "^8.5.23"
+  }
+}
