@@ -76,20 +76,7 @@ function UploadPanel({ initialKind, onDone }: { initialKind: DatasetKind; onDone
       setResult(null);
       try {
         const p = await parsePreview(f, enc, sheet);
-        // Header row auto-detection: first row (of the first 10) that maps the most required columns
-        let best = 0;
-        let bestScore = -1;
-        for (let i = 0; i < Math.min(10, p.rows.length); i++) {
-          const m = autoMap(kind, headersAt(p.rows, i));
-          const score = DATASET_COLUMNS[kind].filter((c) => m[c.key]).length;
-          if (score > bestScore) {
-            best = i;
-            bestScore = score;
-          }
-        }
         setPreview(p);
-        setHeaderRow(best);
-        setMapping(autoMap(kind, headersAt(p.rows, best)));
         if (!extractDate) setExtractDate(new Date(f.lastModified).toISOString().slice(0, 10));
       } catch (e) {
         setPreview(null);
@@ -98,13 +85,28 @@ function UploadPanel({ initialKind, onDone }: { initialKind: DatasetKind; onDone
         setParsing(false);
       }
     },
-    [kind, extractDate],
+    [extractDate],
   );
 
+  // Header row auto-detection whenever the file or the table changes: the first of 10 rows mapping the most columns.
   useEffect(() => {
-    if (preview) setMapping(autoMap(kind, headers));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, headerRow]);
+    if (!preview) return;
+    let best = 0;
+    let bestScore = -1;
+    for (let i = 0; i < Math.min(10, preview.rows.length); i++) {
+      const m = autoMap(kind, headersAt(preview.rows, i));
+      const score = DATASET_COLUMNS[kind].filter((c) => m[c.key]).length;
+      if (score > bestScore) {
+        best = i;
+        bestScore = score;
+      }
+    }
+    setHeaderRow(best);
+  }, [preview, kind]);
+
+  useEffect(() => {
+    if (preview) setMapping(autoMap(kind, headersAt(preview.rows, headerRow)));
+  }, [preview, kind, headerRow]);
 
   const mapper = useMemo(() => (preview ? makeMapper(kind, headers, mapping) : null), [preview, kind, headers, mapping]);
   const previewRows = useMemo(() => {
