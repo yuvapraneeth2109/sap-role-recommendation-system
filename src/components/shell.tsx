@@ -25,7 +25,7 @@ export function Shell({ session, children }: { session: Session; children: React
   const path = usePathname();
   const link = (href: string, label: string, show = true) =>
     show ? (
-      <Link href={href} className={(href === "/" ? path === "/" : path.startsWith(href)) ? "active" : ""}>
+      <Link href={href} className={(href === "/" ? path === "/" : href === "/analyses" ? path.startsWith(href) && path !== "/analyses/new" : path.startsWith(href)) ? "active" : ""}>
         {label}
       </Link>
     ) : null;
