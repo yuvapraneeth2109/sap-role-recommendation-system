@@ -257,7 +257,7 @@ export function validateLlmResponse(text: string, batch: PromptBatch, aliases: R
       ev?.flags.forEach((f) => flags.add(f));
     }
     for (const f of item.risk_flags) if (knownFlags.has(f)) flags.add(f as RiskFlag);
-    if (unsupported.length) type = "manual_review";
+    if (unsupported.length || values.length === 0) type = "manual_review";
 
     out.suggestions.set(key, {
       type,
