@@ -61,9 +61,13 @@ export function Shell({ session, children }: { session: Session; children: React
           <div className="me">
             <div style={{ color: "#fff" }}>{session.displayName}</div>
             <div>{session.roles.map((r) => ROLE_LABEL[r] ?? r).join(", ")}</div>
-            <button className="sm" onClick={logout}>
-              Sign out
-            </button>
+            {session.openAccess ? (
+              <div style={{ marginTop: 6, color: "#f2d29a" }}>Open access — no login</div>
+            ) : (
+              <button className="sm" onClick={logout}>
+                Sign out
+              </button>
+            )}
           </div>
         </nav>
         <main className="main" id="main">

@@ -47,7 +47,10 @@ Azure OpenAI (recommended by the spec for the client): `LLM_PROVIDER=azure`, `LL
 ### 4. Redeploy
 **Deployments** tab → the latest deployment → **⋯ → Redeploy**. Open `https://<your-app>.vercel.app/api/health` — you want `"status":"ok"`.
 
-### 5. First login and users
+### 5. Access
+By default the app has **no login**: anyone with the URL works as one administrator (all roles). **Only share the URL with people who may see the client's SAP data.**
+To require login, add the environment variable `AUTH_MODE=login` and redeploy; then:
+
 1. Open the app → sign in as **`admin`** / **`admin`**. This creates the **Application Administrator**, and you must choose a new password (12+ characters, upper case, lower case, digit) before anything else works.
 2. **Users** → create your working account with role **Security Administrator** (and an **Auditor** if needed).
    Segregation of duties: the admin account cannot also approve; use two accounts.

@@ -8,6 +8,7 @@ export async function GET() {
   const checks: Record<string, string> = {
     authSecret: (process.env.AUTH_SECRET?.length ?? 0) >= 32 ? "ok" : "ok (auto-generated, stored in database)",
     database: dbConfigured() ? "configured" : "missing DATABASE_URL",
+    access: (process.env.AUTH_MODE || "").toLowerCase() === "login" ? "login required" : "open (no login — set AUTH_MODE=login to require login)",
     llm: llmProvider() ? `configured (${process.env.LLM_PROVIDER})` : "not configured — deterministic analysis only",
   };
   if (dbConfigured()) {
