@@ -1,18 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, verifySession } from "./lib/session";
+import { SESSION_COOKIE } from "./lib/session";
+
+// Fast gate only: no cookie -> login page / 401. The token itself is cryptographically
+// verified on the server (layout + every API handler) where the signing secret is available.
 
 const PUBLIC = ["/login", "/api/auth/login", "/api/auth/logout", "/api/health", "/api/cron/"];
 
-export async function middleware(req: NextRequest) {
+export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (PUBLIC.some((p) => pathname === p || pathname.startsWith(p))) return NextResponse.next();
-  let session = null;
-  try {
-    session = await verifySession(req.cookies.get(SESSION_COOKIE)?.value);
-  } catch {
-    session = null; // AUTH_SECRET missing — treated as signed out; /api/health explains the problem
-  }
-  if (session) return NextResponse.next();
+  if (req.cookies.get(SESSION_COOKIE)?.value) return NextResponse.next();
   if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   const url = req.nextUrl.clone();
   url.pathname = "/login";

@@ -1,7 +1,8 @@
 import { jwtVerify, SignJWT } from "jose";
 import type { UserRole } from "./engine/types";
 
-// Edge-safe session token helpers (used by middleware and route handlers).
+// Session token helpers. The signing secret is passed in by the server (env AUTH_SECRET,
+// or an auto-generated secret stored in the database), so nothing has to be configured by hand.
 
 export const SESSION_COOKIE = "sap_rr_session";
 export const SESSION_HOURS = 8;
@@ -11,34 +12,30 @@ export interface Session {
   username: string;
   displayName: string;
   roles: UserRole[];
+  mustChangePassword: boolean;
 }
 
-function secret(): Uint8Array {
-  const s = process.env.AUTH_SECRET;
-  if (!s || s.length < 32) throw new Error("AUTH_SECRET must be set to at least 32 characters");
-  return new TextEncoder().encode(s);
-}
-
-export async function signSession(s: Session): Promise<string> {
-  return new SignJWT({ username: s.username, displayName: s.displayName, roles: s.roles })
+export async function signSession(s: Session, secret: Uint8Array): Promise<string> {
+  return new SignJWT({ username: s.username, displayName: s.displayName, roles: s.roles, mcp: s.mustChangePassword })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(s.sub)
     .setIssuedAt()
     .setIssuer("sap-role-recommendation")
     .setExpirationTime(`${SESSION_HOURS}h`)
-    .sign(secret());
+    .sign(secret);
 }
 
-export async function verifySession(token: string | undefined): Promise<Session | null> {
+export async function verifySession(token: string | undefined, secret: Uint8Array): Promise<Session | null> {
   if (!token) return null;
   try {
-    const { payload } = await jwtVerify(token, secret(), { issuer: "sap-role-recommendation", algorithms: ["HS256"] });
+    const { payload } = await jwtVerify(token, secret, { issuer: "sap-role-recommendation", algorithms: ["HS256"] });
     if (!payload.sub || typeof payload.username !== "string" || !Array.isArray(payload.roles)) return null;
     return {
       sub: payload.sub,
       username: payload.username,
       displayName: String(payload.displayName ?? payload.username),
       roles: payload.roles as UserRole[],
+      mustChangePassword: payload.mcp === true,
     };
   } catch {
     return null;

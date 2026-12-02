@@ -24,6 +24,14 @@ create table if not exists users (
   updated_at timestamptz not null default now()
 );
 
+alter table users add column if not exists must_change_password boolean not null default false;
+
+create table if not exists app_secrets (
+  key text primary key,
+  value text not null,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists app_config (
   version serial primary key,
   config jsonb not null,
