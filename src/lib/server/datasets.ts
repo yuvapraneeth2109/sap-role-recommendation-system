@@ -39,6 +39,7 @@ export interface Quality {
   warnings?: { code: string; message: string; severity: "info" | "warning" | "error" }[];
   rejectedSamples?: { row: number; reason: string }[];
   distribution?: Record<string, number>;
+  parts?: string[];
 }
 
 function rowHash(parts: string[]): bigint {
@@ -124,16 +125,48 @@ export async function abortDataset(id: string, user: string) {
   await sql`delete from datasets where id = ${id} and status = 'loading'`;
 }
 
-export async function finalizeDataset(id: string, user: string, clientInfo: { fileRowCount: number; clientRejected: number; rejectedSamples: { row: number; reason: string }[] }) {
+export async function finalizeDataset(
+  id: string,
+  user: string,
+  clientInfo: { fileRowCount: number; clientRejected: number; rejectedSamples: { row: number; reason: string }[]; mergeWithActive?: boolean },
+) {
   const d = await loadingDataset(id, user);
   const sql = await db();
   const { config } = await getConfig();
   const table = TABLE[d.kind];
+  const [{ n: fileRows }] = await sql`select count(*)::int as n from ${sql(table)} where dataset_id = ${id}`;
+  if (fileRows === 0) throw new HttpError(422, "No valid rows were imported. Check the column mapping.");
+
+  // Multi-part extracts: add the rows of the current active snapshot (exact duplicates are skipped).
+  let mergedFrom: { id: string; parts: string[] } | null = null;
+  if (clientInfo.mergeWithActive) {
+    const [prev] = await sql`select id, file_name, quality, rows_purged from datasets where kind = ${d.kind} and status = 'active'`;
+    if (prev && !prev.rows_purged) {
+      const dataCols = [...DATASET_COLUMNS[d.kind].map((c) => c.key), "row_hash"];
+      // identifiers are fixed constants from DATASET_COLUMNS, values are bound parameters
+      const colList = dataCols.map((c) => `"${c}"`).join(", ");
+      await sql.unsafe(
+        `insert into ${table} (dataset_id, ${colList}) select $1::uuid, ${colList} from ${table} where dataset_id = $2::uuid on conflict (dataset_id, row_hash) do nothing`,
+        [id, prev.id as string],
+      );
+      const prevParts = ((prev.quality as Quality)?.parts as string[] | undefined) ?? [prev.file_name as string];
+      mergedFrom = { id: prev.id as string, parts: prevParts };
+    }
+  }
   const [{ n }] = await sql`select count(*)::int as n from ${sql(table)} where dataset_id = ${id}`;
-  if (n === 0) throw new HttpError(422, "No valid rows were imported. Check the column mapping.");
   const [meta] = await sql`select raw_row_count, rejected_row_count from datasets where id = ${id}`;
   const quality = await computeQuality(d.kind, id, clientInfo.fileRowCount);
   quality.rejectedSamples = clientInfo.rejectedSamples.slice(0, 50);
+  const [self] = await sql`select file_name from datasets where id = ${id}`;
+  quality.parts = mergedFrom ? [...mergedFrom.parts, self.file_name as string] : [self.file_name as string];
+  if (mergedFrom) {
+    quality.warnings!.unshift({
+      code: "MERGED_PARTS",
+      severity: "info",
+      message: `Combined snapshot of ${quality.parts.length} files (${quality.parts.join(", ")}): ${fileRows.toLocaleString()} rows from this file + previous snapshot = ${n.toLocaleString()} unique rows.`,
+    });
+    // a part file can legitimately be big; only keep the truncation warning if the part itself hit the limit
+  }
   const totalRejected = meta.rejected_row_count + clientInfo.clientRejected;
   if (totalRejected > 0)
     quality.warnings!.push({
@@ -149,7 +182,7 @@ export async function finalizeDataset(id: string, user: string, clientInfo: { fi
     await tx`
       update datasets set status = 'active', activated_at = now(), row_count = ${n},
         raw_row_count = ${clientInfo.fileRowCount}::int,
-        duplicate_count = ${Math.max(0, clientInfo.fileRowCount - totalRejected - n)}::int,
+        duplicate_count = ${Math.max(0, clientInfo.fileRowCount - totalRejected - fileRows)}::int,
         rejected_row_count = ${totalRejected}::int,
         quality = ${tx.json(quality as never)}
       where id = ${id}`;

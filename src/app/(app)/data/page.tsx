@@ -61,6 +61,7 @@ function UploadPanel({ initialKind, onDone }: { initialKind: DatasetKind; onDone
   const [extractDate, setExtractDate] = useState("");
   const [label, setLabel] = useState("");
   const [systemId, setSystemId] = useState("");
+  const [merge, setMerge] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [parsing, setParsing] = useState(false);
   const [progress, setProgress] = useState<{ sent: number; total: number | null; phase: string } | null>(null);
@@ -193,7 +194,7 @@ function UploadPanel({ initialKind, onDone }: { initialKind: DatasetKind; onDone
       }
       setProgress({ sent, total: sent, phase: "Checking data quality and activating snapshot" });
       const res = await withRetry(() =>
-        api<{ rowCount: number; quality: Ds["quality"] }>(`/api/datasets/${id}/finalize`, { method: "POST", json: { fileRowCount, clientRejected, rejectedSamples } }),
+        api<{ rowCount: number; quality: Ds["quality"] }>(`/api/datasets/${id}/finalize`, { method: "POST", json: { fileRowCount, clientRejected, rejectedSamples, mergeWithActive: merge } }),
       );
       setResult(res);
       setProgress(null);
@@ -367,11 +368,20 @@ function UploadPanel({ initialKind, onDone }: { initialKind: DatasetKind; onDone
               </div>
             </div>
           ) : (
-            <div className="row">
-              <button className="primary" disabled={missingReq.length > 0 || !file} onClick={upload}>
-                Import and activate as new {kind} snapshot
-              </button>
-              <span className="small muted">The previous active {kind} snapshot will be superseded.</span>
+            <div className="stack">
+              <label className="check">
+                <input type="checkbox" checked={merge} onChange={(e) => setMerge(e.target.checked)} />
+                <span>
+                  <strong>Add to the current {kind} snapshot</strong> — tick this for the 2nd, 3rd… file when SAP exported the table in several parts (e.g. A–F, G–Z). Leave it
+                  unticked for a complete new extract.
+                </span>
+              </label>
+              <div className="row">
+                <button className="primary" disabled={missingReq.length > 0 || !file} onClick={upload}>
+                  {merge ? `Import and add to current ${kind} snapshot` : `Import and activate as new ${kind} snapshot`}
+                </button>
+                <span className="small muted">{merge ? "Rows are combined; exact duplicates are skipped." : `The previous active ${kind} snapshot will be replaced.`}</span>
+              </div>
             </div>
           )}
         </>
@@ -408,7 +418,8 @@ function DataPage() {
         </div>
       </div>
       <Alert kind="info">
-        Extract tip: in SE16N, download tables as <strong>CSV/text</strong>, not .xls — legacy Excel stops at 65,536 rows and strips leading zeros from values such as ACTVT “01”.
+        Extract tip: in SE16N, download tables as <strong>CSV/text</strong>, not .xls — legacy Excel stops at 65,536 rows and strips leading zeros from values such as ACTVT “01”. If a table
+        is too big for one file, export it in parts (e.g. by NAME/AGR_NAME range) and upload the parts one after another with <strong>“Add to the current snapshot”</strong>.
       </Alert>
       {canUpload ? <UploadPanel initialKind={initial} onDone={refresh} /> : <Alert kind="info">Only Security Administrators can upload data.</Alert>}
       {error && <Alert kind="error">{error}</Alert>}
