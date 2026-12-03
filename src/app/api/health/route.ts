@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db, dbConfigured } from "@/lib/server/db";
-import { llmProvider } from "@/lib/server/llm";
+import { getLlmSettings, toEndpoint } from "@/lib/server/llm-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -9,13 +9,15 @@ export async function GET() {
     authSecret: (process.env.AUTH_SECRET?.length ?? 0) >= 32 ? "ok" : "ok (auto-generated, stored in database)",
     database: dbConfigured() ? "configured" : "missing DATABASE_URL",
     access: (process.env.AUTH_MODE || "").toLowerCase() === "login" ? "login required" : "open (no login — set AUTH_MODE=login to require login)",
-    llm: llmProvider() ? `configured (${process.env.LLM_PROVIDER})` : "not configured — deterministic analysis only",
   };
+  checks.llm = "not configured — deterministic analysis only";
   if (dbConfigured()) {
     try {
       const sql = await db();
       await sql`select 1`;
       checks.database = "ok";
+      const l = await getLlmSettings();
+      if (toEndpoint(l)) checks.llm = `configured (${l.provider} · ${l.model}, from ${l.source === "env" ? "environment" : "Configuration page"})`;
     } catch (e) {
       checks.database = `error: ${(e as Error).message.slice(0, 120)}`;
     }

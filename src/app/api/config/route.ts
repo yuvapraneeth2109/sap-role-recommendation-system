@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const GET = route(async () => {
   await requirePermission("viewAnalyses");
   const c = await getConfig();
-  const p = llmProvider();
+  const p = await llmProvider();
   return ok({ ...c, defaults: DEFAULT_CONFIG, llmProvider: p ? { name: p.name, model: p.model } : null });
 });
 
