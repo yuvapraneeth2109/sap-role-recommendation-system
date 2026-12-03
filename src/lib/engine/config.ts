@@ -129,7 +129,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   llm: {
     enabled: true,
     temperature: 0.1,
-    maxItemsPerCall: 40,
+    maxItemsPerCall: 8,
     timeoutMs: 45000,
     roleIdentity: "aliases",
     sendHistoricalNamesForNaming: true,
