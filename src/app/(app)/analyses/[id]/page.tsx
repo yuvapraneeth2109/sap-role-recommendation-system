@@ -25,6 +25,7 @@ export default function AnalysisPage({ params }: { params: Promise<{ id: string 
   const [decisions, setDecisions] = useState<Record<string, Decision>>({});
   const [error, setError] = useState<string | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiProgress, setAiProgress] = useState<string>("");
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const autoRan = useRef(false);
   const canDecide = useCan("decide");
@@ -52,11 +53,28 @@ export default function AnalysisPage({ params }: { params: Promise<{ id: string 
   const runAi = useCallback(async () => {
     setAiBusy(true);
     setError(null);
+    const url = `/api/analyses/${id}/llm`;
     try {
-      await api(`/api/analyses/${id}/llm`, { method: "POST" });
+      setAiProgress("starting");
+      const { batches } = await api<{ batches: number }>(url, { method: "POST", json: { phase: "start" } });
+      const clientFailures: string[] = [];
+      for (let i = 0; i < batches; i++) {
+        setAiProgress(`batch ${i + 1} of ${batches}`);
+        try {
+          const r = await api<{ unavailable: string | null }>(url, { method: "POST", json: { phase: "batch", index: i } });
+          if (r.unavailable) break; // provider down / key rejected: stop, deterministic stays
+        } catch (e) {
+          clientFailures.push(`Batch ${i + 1}: ${errorText(e)}`); // e.g. serverless timeout — continue with the rest
+        }
+      }
+      if (batches > 0) {
+        setAiProgress("validating names");
+        await api(url, { method: "POST", json: { phase: "finish", clientFailures } });
+      }
     } catch (e) {
       setError(`AI step: ${errorText(e)} — the deterministic analysis is unaffected.`);
     } finally {
+      setAiProgress("");
       await load();
       setAiBusy(false);
     }
@@ -64,7 +82,7 @@ export default function AnalysisPage({ params }: { params: Promise<{ id: string 
 
   useEffect(() => {
     load().then((s) => {
-      if (s && !autoRan.current && search.get("run") === "ai" && s.llm.status === "pending" && canRunAi) {
+      if (s && !autoRan.current && search.get("run") === "ai" && (s.llm.status === "pending" || s.llm.status === "not_run") && canRunAi) {
         autoRan.current = true;
         window.history.replaceState(null, "", `/analyses/${id}`);
         runAi();
@@ -103,7 +121,7 @@ export default function AnalysisPage({ params }: { params: Promise<{ id: string 
             <span className="mono">{summary.summary.input.valid.join(", ")}</span>
           </div>
         </div>
-        {aiBusy && <Spinner label="AI step running (validated against evidence)…" />}
+        {aiBusy && <Spinner label={`AI step running — ${aiProgress}…`} />}
       </div>
       {error && <Alert kind="error">{error}</Alert>}
       <Alert kind="info">Advisory only — nothing is created or changed in SAP. Every suggestion must be accepted, edited or rejected by a Security Administrator.</Alert>
@@ -116,7 +134,7 @@ export default function AnalysisPage({ params }: { params: Promise<{ id: string 
         ))}
       </div>
 
-      {tab === "overview" && <Overview s={summary} onRunAi={runAi} aiBusy={aiBusy} canRun={canRunAi} />}
+      {tab === "overview" && <Overview s={summary} onRunAi={runAi} aiBusy={aiBusy} aiProgress={aiProgress} canRun={canRunAi} />}
       {tab === "roles" && <CandidateRoles data={roles} historicalOnly={recs.historicalOnly} />}
       {tab === "recs" && <Recommendations recs={recs.recommendations} decisions={decisions} analysisId={id} readOnly={readOnly} onDecided={setDecisions} focusKey={focusKey} />}
       {tab === "names" && (

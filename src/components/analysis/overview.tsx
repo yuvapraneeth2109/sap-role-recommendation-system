@@ -5,7 +5,7 @@ import { fmtDate } from "@/lib/client/api";
 import { Alert, Spinner } from "@/components/ui";
 import type { Summary } from "./types";
 
-export function Overview({ s, onRunAi, aiBusy, canRun }: { s: Summary; onRunAi: () => void; aiBusy: boolean; canRun: boolean }) {
+export function Overview({ s, onRunAi, aiBusy, aiProgress, canRun }: { s: Summary; onRunAi: () => void; aiBusy: boolean; aiProgress: string; canRun: boolean }) {
   const r = s.summary;
   const errors = r.warnings.filter((w) => w.severity === "error");
   const others = r.warnings.filter((w) => w.severity !== "error");
@@ -98,8 +98,8 @@ export function Overview({ s, onRunAi, aiBusy, canRun }: { s: Summary; onRunAi: 
             )}
             {canRun && s.status !== "finalized" && (
               <div className="row">
-                <button className="primary" onClick={onRunAi} disabled={aiBusy || s.llm.status === "running"}>
-                  {aiBusy ? <Spinner label="Running AI step…" /> : s.llm.status === "pending" ? "Run AI step" : "Re-run AI step"}
+                <button className="primary" onClick={onRunAi} disabled={aiBusy}>
+                  {aiBusy ? <Spinner label={`Running AI step — ${aiProgress}…`} /> : s.llm.status === "pending" ? "Run AI step" : s.llm.status === "running" ? "Restart AI step" : "Re-run AI step"}
                 </button>
               </div>
             )}
