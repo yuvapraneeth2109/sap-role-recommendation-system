@@ -76,7 +76,7 @@ export default function Dashboard() {
         </Alert>
       )}
       {health?.checks.llm?.startsWith("not configured") && (
-        <Alert kind="info">No LLM provider configured. Analyses still run fully on deterministic evidence; AI explanations and AI role names are unavailable.</Alert>
+        <Alert kind="info">No AI provider configured. Analyses still run fully on deterministic evidence. <a href="/config#ai-provider">Add an OpenAI key</a> to enable AI explanations and AI role names.</Alert>
       )}
 
       <section className="grid3" aria-label="Data sources">

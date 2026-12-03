@@ -5,6 +5,7 @@ import { api, errorText, fmtDate } from "@/lib/client/api";
 import { Alert, Spinner } from "@/components/ui";
 import { useCan } from "@/components/shell";
 import type { AppConfig, NamingSegment } from "@/lib/engine/config";
+import { LlmSettingsCard } from "@/components/llm-settings";
 
 interface ConfigResp {
   version: number;
@@ -125,6 +126,8 @@ export default function ConfigPage() {
       {error && <Alert kind="error">{error}</Alert>}
       {msg && <Alert kind="success">{msg}</Alert>}
 
+      <LlmSettingsCard canEdit={canEdit} />
+
       <section className="card">
         <h2>Role naming convention</h2>
         {bool(["naming", "configured"], "Organization naming template is configured (until checked, all names are provisional)")}
@@ -236,7 +239,7 @@ export default function ConfigPage() {
         <section className="card">
           <h2>AI step (LLM)</h2>
           <p className="small">
-            Provider: {data.llmProvider ? <code>{data.llmProvider.name} · {data.llmProvider.model}</code> : <span className="badge b-warn">! not configured (set LLM_* environment variables in Vercel)</span>}
+            Provider: {data.llmProvider ? <code>{data.llmProvider.name} · {data.llmProvider.model}</code> : <span className="badge b-warn">! not configured — add a key in “AI provider” at the top of this page</span>}
           </p>
           {bool(["llm", "enabled"], "AI step enabled")}
           <div className="grid3">

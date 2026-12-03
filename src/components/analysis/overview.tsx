@@ -80,6 +80,11 @@ export function Overview({ s, onRunAi, aiBusy, canRun }: { s: Summary; onRunAi: 
             <h2>AI recommendation step</h2>
             <Alert kind={llmKind}>
               <strong>{s.llm.status.replace("_", " ")}</strong>
+              {s.llm.status === "unavailable" && (
+                <>
+                  {" "}— <a href="/config#ai-provider">add an API key</a>, then re-run.
+                </>
+              )}
               {s.llm.message ? ` — ${s.llm.message}` : s.llm.status === "pending" ? " — not yet run" : ""}
             </Alert>
             <p className="small muted">
