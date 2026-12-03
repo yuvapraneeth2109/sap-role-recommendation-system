@@ -12,45 +12,22 @@ import { validateRoleName } from "../engine/naming";
 import { PROMPT_VERSION, type RoleNameSuggestion } from "../engine/types";
 import type { AppConfig } from "../engine/config";
 import { db, HttpError } from "./db";
+import { getLlmSettings, toEndpoint, type ProviderEndpoint } from "./llm-settings";
 import { getAnalysis, existingRoleNameSet, type LlmState } from "./analysis";
 import { audit } from "./audit";
 
 const DEADLINE_MS = 55_000;
 const MAX_PARALLEL = 3;
 
-interface Provider {
-  name: string;
-  url: string;
-  headers: Record<string, string>;
-  model: string;
+type Provider = ProviderEndpoint;
+
+export async function llmProvider(): Promise<Provider | null> {
+  return toEndpoint(await getLlmSettings());
 }
 
-export function llmProvider(): Provider | null {
-  const name = (process.env.LLM_PROVIDER || "").toLowerCase();
-  const key = process.env.LLM_API_KEY || "";
-  const model = process.env.LLM_MODEL || "";
-  if (!name || !key || !model) return null;
-  const base = (process.env.LLM_BASE_URL || "").replace(/\/+$/, "");
-  switch (name) {
-    case "azure": {
-      if (!base) return null;
-      const v = process.env.AZURE_OPENAI_API_VERSION || "2024-10-21";
-      return { name, model, url: `${base}/chat/completions?api-version=${encodeURIComponent(v)}`, headers: { "api-key": key } };
-    }
-    case "openai":
-      return { name, model, url: `${base || "https://api.openai.com/v1"}/chat/completions`, headers: { Authorization: `Bearer ${key}` } };
-    case "groq":
-      return { name, model, url: `${base || "https://api.groq.com/openai/v1"}/chat/completions`, headers: { Authorization: `Bearer ${key}` } };
-    case "openrouter":
-      return { name, model, url: `${base || "https://openrouter.ai/api/v1"}/chat/completions`, headers: { Authorization: `Bearer ${key}` } };
-    default:
-      return base ? { name, model, url: `${base}/chat/completions`, headers: { Authorization: `Bearer ${key}` } } : null;
-  }
-}
+export class ProviderUnavailable extends Error {}
 
-class ProviderUnavailable extends Error {}
-
-async function chat(p: Provider, system: string, user: string, temperature: number, timeoutMs: number): Promise<{ text: string; model: string }> {
+export async function chat(p: Provider, system: string, user: string, temperature: number, timeoutMs: number): Promise<{ text: string; model: string }> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -105,13 +82,13 @@ export async function runLlmStep(analysisId: string, actor: string): Promise<Llm
   if (a.status === "finalized") throw new HttpError(409, "Analysis is finalized; the AI step cannot be re-run.");
   const config = a.config_snapshot;
   if (!config.llm.enabled) throw new HttpError(409, "The LLM step is disabled in Configuration.");
-  const provider = llmProvider();
+  const provider = await llmProvider();
   const sql = await db();
 
   if (!provider) {
     const state: LlmState = {
       status: "unavailable",
-      message: "No LLM provider is configured (LLM_PROVIDER, LLM_API_KEY, LLM_MODEL). The deterministic evidence analysis remains fully available.",
+      message: "No AI provider is configured. Add an API key under Configuration → AI provider. The deterministic evidence analysis remains fully available.",
       finishedAt: new Date().toISOString(),
     };
     await sql`update analyses set llm = ${sql.json(state as never)} where id = ${analysisId}`;
