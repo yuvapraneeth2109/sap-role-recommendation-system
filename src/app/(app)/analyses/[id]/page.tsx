@@ -57,16 +57,28 @@ export default function AnalysisPage({ params }: { params: Promise<{ id: string 
     try {
       setAiProgress("starting");
       const { batches } = await api<{ batches: number }>(url, { method: "POST", json: { phase: "start" } });
+      setSummary((s) => (s ? { ...s, llm: { ...s.llm, status: "running", message: undefined } } : s));
       const clientFailures: string[] = [];
-      for (let i = 0; i < batches; i++) {
-        setAiProgress(`batch ${i + 1} of ${batches}`);
-        try {
-          const r = await api<{ unavailable: string | null }>(url, { method: "POST", json: { phase: "batch", index: i } });
-          if (r.unavailable) break; // provider down / key rejected: stop, deterministic stays
-        } catch (e) {
-          clientFailures.push(`Batch ${i + 1}: ${errorText(e)}`); // e.g. serverless timeout — continue with the rest
-        }
-      }
+      // 3 batches in parallel; each request is short so no serverless time limit is hit
+      let next = 0;
+      let done = 0;
+      let stop = false;
+      setAiProgress(`0 of ${batches} batches`);
+      await Promise.all(
+        Array.from({ length: Math.min(3, batches) }, async () => {
+          while (!stop && next < batches) {
+            const i = next++;
+            try {
+              const r = await api<{ unavailable: string | null }>(url, { method: "POST", json: { phase: "batch", index: i } });
+              if (r.unavailable) stop = true; // provider down / key rejected: stop, deterministic stays
+            } catch (e) {
+              clientFailures.push(`Batch ${i + 1}: ${errorText(e)}`); // e.g. a timed-out request — continue with the rest
+            }
+            done++;
+            setAiProgress(`${done} of ${batches} batches`);
+          }
+        }),
+      );
       if (batches > 0) {
         setAiProgress("validating names");
         await api(url, { method: "POST", json: { phase: "finish", clientFailures } });

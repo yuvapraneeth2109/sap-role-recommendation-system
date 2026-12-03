@@ -271,3 +271,13 @@ test("out-of-proposal noise does not create a conflict for in-proposal consensus
   assert.ok(!d.flags.includes("CONFLICTING_HISTORY"));
   assert.deepEqual(d.suggested, [{ low: "03", high: "" }]);
 });
+
+test("naming: access words are never used as the process segment", async () => {
+  const { inferNamingContext } = await import("../src/lib/engine/naming.ts");
+  const roles = ["Z2:FI_AP_DISPLAY", "Z2:FI_AP_DISPLAY_02", "Z2:FI_GL_DISPLAY", "Z2:FI_AP_POSTING"].map((role) => ({
+    role, matchedTcodes: ["FB03"], matchCount: 1, matchPct: 100, roleTcodeCount: 5, historicalSupport: 0, relevance: 80, inAgr1251: true,
+  }));
+  const ctx = inferNamingContext(roles, ["FB03"], []);
+  assert.equal(ctx.module, "FI");
+  assert.equal(ctx.process, "AP");
+});

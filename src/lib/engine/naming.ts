@@ -8,7 +8,7 @@ export const SAP_ROLE_NAME_MAX = 30;
 
 const SAP_MODULES = [
   "FI", "CO", "MM", "SD", "PP", "PM", "QM", "WM", "EWM", "HR", "HCM", "PS", "BC", "BW", "CS", "LE",
-  "TR", "IM", "RE", "AA", "GL", "AP", "AR", "FICO", "SRM", "CRM", "GRC", "BASIS", "PY", "PA", "OM",
+  "TR", "IM", "RE", "FICO", "SRM", "CRM", "GRC", "BASIS", "PY", "PA", "OM",
 ];
 
 const TCODE_MODULE_HINTS: [RegExp, string][] = [
@@ -25,6 +25,13 @@ const TCODE_MODULE_HINTS: [RegExp, string][] = [
 ];
 
 const DISPLAY_ACTVT = new Set(["03", "08", "09", "F4"]);
+
+// Words that describe access level or are generic — never a meaningful "process" segment.
+const NON_PROCESS_TOKENS = new Set([
+  "DISPLAY", "DISP", "DSP", "MNT", "MAINT", "MAINTAIN", "CHANGE", "CHG", "CREATE", "CRT", "EDIT", "VIEW", "READ", "WRITE",
+  "ALL", "FULL", "ADMIN", "ADM", "USER", "USERS", "ROLE", "ROLES", "GENERAL", "BASIC", "BASE", "COMMON", "STANDARD", "STD",
+  "SUPER", "SUPERUSER", "ENDUSER", "AUTHS", "AUTH", "NEW", "OLD", "TEST", "COPY",
+]);
 
 export function validateRoleName(
   name: string,
@@ -96,7 +103,7 @@ export function inferNamingContext(candidates: CandidateRole[], tcodes: string[]
     const hints = tcodes.map((t) => TCODE_MODULE_HINTS.find(([re]) => re.test(t))?.[1]).filter((x): x is string => !!x);
     module = mode(hints)?.value ?? "GEN";
   }
-  const processTok = mode(allTokens.filter((t) => /^[A-Z]{3,12}$/.test(t) && !SAP_MODULES.includes(t)));
+  const processTok = mode(allTokens.filter((t) => /^[A-Z]{2,12}$/.test(t) && !SAP_MODULES.includes(t) && !NON_PROCESS_TOKENS.has(t)));
   const process = processTok && processTok.count >= 2 ? processTok.value : (tcodes[0] ?? "ROLE").replace(/[^A-Z0-9]/g, "");
   const actvt = recs
     .filter((r) => r.field === "ACTVT")
