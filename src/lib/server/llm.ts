@@ -255,11 +255,20 @@ export async function finishLlm(analysisId: string, actor: string, clientFailure
     const failures = [...(s.validationFailures ?? []), ...clientFailures];
     s.validationFailures = failures.slice(0, 300);
     const unavailable = s.message && /unreachable|HTTP (401|403|429|5\d\d)/.test(s.message) ? s.message : null;
-    s.status = answered === 0 ? (unavailable ? "unavailable" : "failed") : answered === askable && failures.length === 0 ? "completed" : "partial";
-    s.message =
-      answered === 0 && unavailable
+    const aiNames = names.filter((n) => n.source === "llm").length;
+    if (askable === 0) {
+      // Nothing to explain (e.g. the transactions have no USOBT_C mapping): only role names were asked for.
+      s.status = unavailable ? "unavailable" : failures.length && aiNames === 0 ? "failed" : "completed";
+      s.message = unavailable
         ? `${unavailable}. Deterministic evidence remains available; retry later.`
-        : `${answered} of ${askable} object-fields received a validated AI suggestion.`;
+        : `No authorization object-fields to explain (the transactions have no USOBT_C mapping). ${aiNames} AI role-name suggestion(s) generated.`;
+    } else {
+      s.status = answered === 0 ? (unavailable ? "unavailable" : "failed") : answered === askable && failures.length === 0 ? "completed" : "partial";
+      s.message =
+        answered === 0 && unavailable
+          ? `${unavailable}. Deterministic evidence remains available; retry later.`
+          : `${answered} of ${askable} object-fields received a validated AI suggestion.`;
+    }
     s.finishedAt = new Date().toISOString();
     delete s.pendingNames;
     summary = { answered, failures: failures.length };
